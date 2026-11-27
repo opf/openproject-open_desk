@@ -28,19 +28,15 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: opf/openproject
-          ref: stable/14
+          ref: ${{ github.base_ref || github.ref_name }}
 
       - name: Checkout Project
         uses: actions/checkout@v4
         with:
           path: modules/openproject-open_desk
 
-      # Copy the files needed to setup the project for tests
       - name: Setup plugin
-        run: |
-          cp modules/openproject-open_desk/docker/ci/Dockerfile docker/ci/Dockerfile
-          cp modules/openproject-open_desk/docker/ci/db_entrypoint.sh docker/ci/entrypoint.sh
-          cp modules/openproject-open_desk/docker/ci/Gemfile.plugins ./Gemfile.plugins
+        run: cp modules/openproject-open_desk/docker/ci/Gemfile.plugins ./Gemfile.plugins
 
       - name: Cache Built Image
         id: cache_docker
@@ -57,9 +53,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: cache/bundle
-          key: gem-bookworm-${{ hashFiles('.ruby-version') }}-${{ hashFiles('Gemfile.lock') }}
+          key: gem-trixie-${{ hashFiles('.ruby-version') }}-${{ hashFiles('Gemfile.lock') }}
           restore-keys: |
-            gem-bookworm-${{ hashFiles('.ruby-version') }}-
+            gem-trixie-${{ hashFiles('.ruby-version') }}-
 
       - name: Cache Node Modules
         uses: actions/cache@v4
@@ -73,10 +69,10 @@ jobs:
         run: bin/ci setup-tests
 
       - name: Non Feature Specs
-        run: bin/ci run-units
+        run: bin/ci bash -c 'reset_dbs && bundle exec rspec modules/openproject-open_desk/spec --exclude-pattern "features/**/*_spec.rb"'
 
       - name: Feature Specs
-        run: bin/ci run-features
+        run: bin/ci bash -c 'reset_dbs && bundle exec rspec modules/openproject-open_desk/spec/features'
 
       - name: Save CI Image to cache
         if: steps.cache_docker.outputs.cache-hit != 'true'
